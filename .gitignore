@@ -1,0 +1,38 @@
+# Python environments
+unigradicon_venv/
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Datasets
+datasets/
+*.npy
+*.npz
+*.nrrd
+*.nii
+*.nii.gz
+
+# Model checkpoints
+*.pt
+*.pth
+*.trch
+
+# Backups
+*_backup*/
+*_original/
+*_demo/
+checkpoints_backup*/
+results_backup*/
+
+# Archives
+*.zip
+*.tar.gz
+
+# Operating system files
+.DS_Store
+Thumbs.db
+

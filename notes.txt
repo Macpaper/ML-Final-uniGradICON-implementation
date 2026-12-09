@@ -1,0 +1,110 @@
+Using uniGradICON is straightforward:
+
+unigradicon-register \
+    --fixed=RegLib_C01_2.nrrd \
+    --fixed_modality=mri \
+    --moving=RegLib_C01_1.nrrd \
+    --moving_modality=mri \
+    --transform_out=trans.hdf5 \
+    --warped_moving_out=warped.nrrd \        
+    --io_iterations None                     <-- without instance optimization
+look at uniGradICON github for more options (LNCC, learning rate, IO iterations, etc)
+
+https://github.com/uncbiag/uniGradICON
+
+For setting things up, some useful commands:
+cd /scratch/$USER
+module load gcc/14.2.0
+module load python/3.13.11
+
+source /scratch/$USER/MLIA-Final/unigradicon_venv/bin/activate
+python3 -m pip install -r requirements.txt
+
+So you can link to scratch folder from Home:
+cd ~
+ln -s /scratch/$USER scratch
+
+Examples to find things:
+TO get where a file is,
+python -c "import inspect, icon_registration as icon; print(inspect.getfile(icon.FunctionFromVectorField)); print(inspect.getsourcelines(icon.FunctionFromVectorField)[1])"
+or
+python -c "import icon_registration; print(icon_registration.__file__)"
+If you want to see source code of anything, do this in terminal:
+python -c "import inspect, icon_registration as icon; print(inspect.getsource(icon.TwoStepRegistration))"
+
+
+HOW TO UNDERSTAND THIS:
+Briefly look at MLIA-Final/unigradICON/datasets/brain
+Datasets are in there
+folder and look at python files in there and pngs
+
+You can also see a demo of using unigradICON in 
+MLIA-Final/unigradICON/demo
+
+You can explore the rest of the source code of ICON/GradICON, but most of the relevant stuff is in 
+MLIA-Final/project
+If you want to understand code of implementation,
+Look at model.py and smoke_test.py first
+Then for brain:
+train_brain.py -> evaluate_brain.py -> plot_training.py -> look at results/brain*
+then same for other datasets:
+smoke_test_mnist.py (optional) -> train_mnist.py -> evaluate_drawings.py -> plot_mnist.py  -> look at results
+and 
+drawing_dataset.py/inspect_drawings.py
+ACTUAL MODEL IS IN checkpoints/brain_4stage/best.pt and checkpoints/mnist_4stage/best.pt
+I can't click into checkpoints for some reason so you might have to use terminal
+
+USEFUL COMMANDS TO KNOW IN GENERAL:
+To train,
+python -u train_brain.py \
+    --epochs 100 \
+    --batch-size 8 \
+    --stages 4 \
+    --resume checkpoints/brain_4stage/latest.pt
+
+To backup one of our models before we train a new one,
+
+If we wanted to train a completely new model,
+
+To test uniGradICON on its own dataset,
+Navigate to
+
+To evaluate,
+python evaluate_brain.py --limit 1
+limit evaluates on just 1 image pair, otherwise whole dataset
+
+To evaluate on another model,
+python evaluate_brain.py \
+    --checkpoint checkpoints/brain_4stage/latest.pt \
+    --limit 1
+
+python evaluate_brain.py \
+    --checkpoint checkpoints/brain_4stage/best.pt
+
+To train on mnist,
+python -u train_mnist.py \
+    --epochs 1 \
+    --batch-size 8 \
+    --stages 4
+
+To resume and add epochs,
+python -u train_mnist.py \
+    --epochs 199 \
+    --batch-size 8 \
+    --stages 4 \
+    --resume checkpoints/mnist_4stage/latest.pt
+To evaluate MNIST,
+python evaluate_drawings.py \
+    --dataset mnist \
+    --limit 4
+To evaluate both MNIST and google draw,
+python -u evaluate_drawings.py \
+    --checkpoint checkpoints/mnist_4stage/best.pt \
+    --dataset both
+
+Rerunning any evaluation overwrites metrics.csv so be careful
+cp -r results/brain results/brain_epoch57
+Saving things
+cp -r results/brain results/brain_epoch90
+EXERCISE:
+Train a new model on brain images then evaluate it on 
