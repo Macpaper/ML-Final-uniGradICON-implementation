@@ -1,0 +1,5 @@
+pair,category,group,fixed_path,moving_path,dice_before,dice_after,hd_before,hd_after,negative_jacobian_percent,min_jacobian,max_jacobian
+0,0_affined,0_affined/type 1,../uniGradICON/datasets/mnist/0_affined/type 1/37287.png,../uniGradICON/datasets/mnist/0_affined/type 1/12554.png,0.7945205479452054,0.9181636726546906,4.0,3.0,0.0,0.29971388,1.7549392
+1,0_affined,0_affined/type 1,../uniGradICON/datasets/mnist/0_affined/type 1/37287.png,../uniGradICON/datasets/mnist/0_affined/type 1/14773.png,0.7908587257617729,0.9159381304640215,4.123105625617661,4.0,0.0,0.2359167,2.2764637
+2,0_affined,0_affined/type 1,../uniGradICON/datasets/mnist/0_affined/type 1/12554.png,../uniGradICON/datasets/mnist/0_affined/type 1/14773.png,0.8210372534696859,0.9414381022979985,3.605551275463989,1.4142135623730951,0.0,0.50998366,2.0969582
+3,1_affined,1_affined/type 1,../uniGradICON/datasets/mnist/1_affined/type 1/454.png,../uniGradICON/datasets/mnist/1_affined/type 1/25704.png,0.8506787330316742,0.9030732860520094,4.0,1.4142135623730951,0.0,0.4442856,1.5975187

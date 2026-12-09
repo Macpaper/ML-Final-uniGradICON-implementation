@@ -1,0 +1,2 @@
+dataset,dice_before,dice_after,hd_before,hd_after,negative_jacobian_percent
+mnist,0.8142738150520846,0.9196532978671801,3.9321642252704128,2.457106781186548,0.0

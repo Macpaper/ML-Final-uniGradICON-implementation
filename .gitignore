@@ -36,3 +36,5 @@ results_backup*/
 .DS_Store
 Thumbs.db
 
+*.hdf5
+*.h5
