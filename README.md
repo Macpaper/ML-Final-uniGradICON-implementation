@@ -189,6 +189,35 @@ metrics CSV files and registration visualizations.
 **Warning:** Rerunning evaluation overwrites existing metrics
 and may overwrite previously generated figures.
 
+## Inference
+Example if we had new data in 
+uniGradICON/datasets/lung
+with two images:
+```bash
+python inference.py \
+    --moving ../uniGradICON/datasets/lung/lung1.png \
+    --fixed ../uniGradICON/datasets/lung/lung2.png \
+    --model brain \
+    --output results/lung_inference
+```
+Or we can explicitly choose the checkpoint
+```bash
+python inference.py \
+    --moving ../uniGradICON/datasets/lung/lung1.png \
+    --fixed ../uniGradICON/datasets/lung/lung2.png \
+    --model brain \
+    --checkpoint checkpoints/brain_4stage/best.pt \
+    --output results/lung_inference
+```
+Or choose a different model
+
+```bash
+python inference.py \
+    --moving ../uniGradICON/datasets/lung/lung1.png \
+    --fixed ../uniGradICON/datasets/lung/lung2.png \
+    --model mnist \
+    --output results/lung_mnist_inference
+```
 ## Experimental Results
 
 | Metric | Brain MRI | MNIST | Google Draw |
