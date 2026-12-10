@@ -11,7 +11,14 @@ import matplotlib.pyplot as plt
 
 from PIL import Image
 from model import make_model
+from scipy.ndimage import (
+    binary_erosion,
+    distance_transform_edt
+)
 
+from icon_registration.mermaidlite import (
+    compute_warped_image_multiNC
+)
 
 # -------------------------
 # Arguments
@@ -34,7 +41,12 @@ parser.add_argument(
     "--output",
     default="results/inference"
 )
-
+parser.add_argument(
+    "--threshold",
+    type=float,
+    default=0.5,
+    help="Foreground threshold for drawing segmentation masks"
+)
 args = parser.parse_args()
 
 device = torch.device(
@@ -132,6 +144,35 @@ def jacobian_determinant(transform, spacing):
         d0_d1 * d1_d0
     )
 
+def dice(a, b):
+
+    denominator = a.sum() + b.sum()
+
+    if denominator == 0:
+        return np.nan
+
+    return 2 * np.logical_and(a, b).sum() / denominator
+
+
+def hausdorff(a, b):
+
+    if not a.any() and not b.any():
+        return np.nan
+
+    if not a.any() or not b.any():
+        return np.inf
+
+    boundary_a = a ^ binary_erosion(a)
+    boundary_b = b ^ binary_erosion(b)
+
+    distance_a = distance_transform_edt(~boundary_a)
+    distance_b = distance_transform_edt(~boundary_b)
+
+    return max(
+        distance_b[boundary_a].max(),
+        distance_a[boundary_b].max()
+    )
+
 
 # -------------------------
 # Load trained model
@@ -206,6 +247,42 @@ mse_after = np.mean(
     (warped - fixed_np) ** 2
 )
 
+# -------------------------
+# Drawing segmentation metrics
+# -------------------------
+
+if args.model == "mnist":
+
+    # Generate binary foreground masks.
+    moving_mask = moving_np > args.threshold
+    fixed_mask = fixed_np > args.threshold
+
+    moving_mask_tensor = (
+        moving > args.threshold
+    ).float()
+
+    # Apply the predicted transformation to the mask.
+    with torch.no_grad():
+
+        warped_mask = compute_warped_image_multiNC(
+            moving_mask_tensor,
+            model.phi_AB_vectorfield,
+            model.spacing,
+            0
+        )
+
+    warped_mask = (
+        warped_mask[0, 0].cpu().numpy() > 0.5
+    )
+
+    # Calculate Dice.
+    dice_before = dice(moving_mask, fixed_mask)
+    dice_after = dice(warped_mask, fixed_mask)
+
+    # Calculate Hausdorff distance.
+    hd_before = hausdorff(moving_mask, fixed_mask)
+    hd_after = hausdorff(warped_mask, fixed_mask)
+
 
 # -------------------------
 # Print results
@@ -223,6 +300,14 @@ print("MSE after:", mse_after)
 print("Negative Jacobians (%):", negative_percent)
 print("Minimum Jacobian:", detjac.min())
 print("Maximum Jacobian:", detjac.max())
+
+if args.model == "mnist":
+
+    print("Dice before:", dice_before)
+    print("Dice after:", dice_after)
+
+    print("HD before:", hd_before)
+    print("HD after:", hd_after)
 
 
 # -------------------------
