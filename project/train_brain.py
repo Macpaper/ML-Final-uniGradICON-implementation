@@ -48,6 +48,12 @@ parser.add_argument("--batch-size", type=int, default=8)
 parser.add_argument("--stages", type=int, default=4)
 parser.add_argument("--lr", type=float, default=5e-5)
 parser.add_argument("--resume", type=str, default=None)
+parser.add_argument(
+    "--dataset-dir",
+    type=Path,
+    default=Path("./datasets/"),
+    help="Path to the datasets directory"
+)
 args = parser.parse_args()
 
 torch.manual_seed(42)
@@ -59,10 +65,7 @@ device = torch.device("cuda")
 # Load training data
 # -------------------------
 
-path = (
-    "../uniGradICON/datasets/brain/"
-    "brain_train_image_final.npy"
-)
+path = args.dataset_dir / "brain" / "brain_train_image_final.npy"
 
 images = torch.from_numpy(np.load(path)).float()
 
