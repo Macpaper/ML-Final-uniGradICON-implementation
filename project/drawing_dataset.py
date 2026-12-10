@@ -131,7 +131,7 @@ class DrawingDataset(Dataset):
 if __name__ == "__main__":
 
     mnist = load_groups(
-        "../uniGradICON/datasets/mnist"
+        "./datasets/mnist"
     )
 
     train, val, test = split_groups(mnist)
@@ -151,7 +151,7 @@ if __name__ == "__main__":
         )
 
     google = load_groups(
-        "../uniGradICON/datasets/google_draw"
+        "./datasets/google_draw"
     )
 
     google_dataset = DrawingDataset(google)

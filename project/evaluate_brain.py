@@ -55,7 +55,16 @@ parser.add_argument(
 
 parser.add_argument("--limit", type=int, default=40)
 
+parser.add_argument(
+    "--dataset",
+    type=Path,
+    default=Path("./datasets/"),
+    help="Path to the datasets directory"
+)
+
 args = parser.parse_args()
+if args.limit < 1:
+    parser.error("--limit must be at least 1")
 
 device = torch.device("cuda")
 
@@ -116,8 +125,8 @@ def hausdorff(a, b):
 # IE - if determinant is 0, that means space is compressed by 1 dimension
 # If determinant is 1, then the "size" of any patch of space doesn't change
 # If determinant is greater than 1, that indicates space 'expansion'
-# If determinant is less than 1, that indicates spatial folding. 
-# Jacobian is the derivative of matrix
+# If determinant is between 0 and 1, that indicates compression. Negative determinants indicate orientation reversal. 
+# Jacobian is the matrix of first partial derivatives of the transformation
 # We don't want this to be negative because we don't want image folding
 # Good explanations:
 # https://www.youtube.com/watch?v=Ip3X9LOh2dk explains determinant
@@ -145,8 +154,8 @@ def jacobian_determinant(transform, spacing):
 # -------------------------
 # Load test data
 # -------------------------
-data_dir = Path("../uniGradICON/datasets/brain")
-
+# data_dir = Path("../uniGradICON/datasets/brain")
+data_dir = args.dataset / "brain"
 images = np.load(
     data_dir / "brain_test_image_for_registration.npy"
 )
@@ -209,87 +218,77 @@ print("Loaded epoch:", checkpoint["epoch"])
 # Visualization
 # -------------------------
 
-def visualize(
-    index,
-    moving,
-    fixed,
-    warped,
-    moving_mask,
-    fixed_mask,
-    warped_mask,
-    transform,
-    displacement,
-    detjac
-):
+PANEL_TITLES = [
+    "Moving image", "Fixed image", "Warped moving image",
+    "Deformation field", "Transformation map", "Jacobian determinant map",
+    "Original moving mask", "Fixed ground-truth mask", "Deformed moving mask"
+]
 
-    fig, axes = plt.subplots(2, 4, figsize=(16, 8))
 
-    axes[0, 0].imshow(moving, cmap="gray")
-    axes[0, 0].set_title("Moving image")
-
-    axes[0, 1].imshow(fixed, cmap="gray")
-    axes[0, 1].set_title("Fixed image")
-
-    axes[0, 2].imshow(warped, cmap="gray")
-    axes[0, 2].set_title("Warped image")
-
-    # Display displacement vectors in pixel units.
+def draw_panels(axes, moving, fixed, warped, moving_mask, fixed_mask,
+                warped_mask, transform, displacement, detjac, jac_vmin, jac_vmax):
     h, w = moving.shape
+    axes[0].imshow(moving, cmap="gray")
+    axes[1].imshow(fixed, cmap="gray")
+    axes[2].imshow(warped, cmap="gray")
 
+    # ICON maps fixed-grid coordinates to moving-image sampling coordinates.
     y, x = np.mgrid[0:h:5, 0:w:5]
+    dy = displacement[0, ::5, ::5] / model.spacing[0]
+    dx = displacement[1, ::5, ::5] / model.spacing[1]
+    axes[3].imshow(fixed, cmap="gray")
+    axes[3].quiver(x, y, dx, dy, color="red", angles="xy",
+                   scale_units="xy", scale=1)
 
-    dy = displacement[0, ::5, ::5] * (h - 1)
-    dx = displacement[1, ::5, ::5] * (w - 1)
+    # Plot the transformed coordinate grid in pixel units.
+    ty = transform[0] / model.spacing[0]
+    tx = transform[1] / model.spacing[1]
+    for r in sorted(set(range(0, h, 5)) | {h - 1}):
+        axes[4].plot(tx[r, :], ty[r, :], color="black", linewidth=0.6)
+    for c in sorted(set(range(0, w, 5)) | {w - 1}):
+        axes[4].plot(tx[:, c], ty[:, c], color="black", linewidth=0.6)
+    axes[4].set_aspect("equal")
+    axes[4].invert_yaxis()
 
-    axes[0, 3].imshow(fixed, cmap="gray")
-
-    axes[0, 3].quiver(
-        x, y, dx, dy,
-        color="red",
-        angles="xy",
-        scale_units="xy",
-        scale=1
-    )
-
-    axes[0, 3].set_title("Sampling displacement")
-
-    axes[1, 0].imshow(
-        moving_mask, cmap="tab10", vmin=0, vmax=4
-    )
-    axes[1, 0].set_title("Moving mask")
-
-    axes[1, 1].imshow(
-        fixed_mask, cmap="tab10", vmin=0, vmax=4
-    )
-    axes[1, 1].set_title("Fixed mask")
-
-    axes[1, 2].imshow(
-        warped_mask, cmap="tab10", vmin=0, vmax=4
-    )
-    axes[1, 2].set_title("Warped mask")
-
-    im = axes[1, 3].imshow(
-        detjac,
-        cmap="coolwarm",
-        vmin=0,
-        vmax=2
-    )
-
-    axes[1, 3].set_title("Jacobian determinant")
-
-    fig.colorbar(im, ax=axes[1, 3])
-
-    for ax in axes.flat:
+    # Display actual signed determinants, not a binary folding mask.
+    im = axes[5].imshow(detjac, cmap="coolwarm", vmin=jac_vmin, vmax=jac_vmax)
+    for ax, mask in zip(axes[6:9], [moving_mask, fixed_mask, warped_mask]):
+        ax.imshow(mask, cmap="tab10", vmin=0, vmax=4, interpolation="nearest")
+    for ax in axes:
         ax.axis("off")
+    return im
 
-    plt.tight_layout()
 
-    plt.savefig(
-        output / f"example_{index}.png",
-        dpi=150
-    )
+def save_visualizations(examples):
+    if not examples:
+        return
+    # Shared symmetric color scale around identity (determinant = 1).
+    radius = max(1.0, max(float(np.max(np.abs(e[-1] - 1))) for _, e in examples))
+    jac_vmin, jac_vmax = 1 - radius, 1 + radius
+    for index, example in examples:
+        fig, axes = plt.subplots(3, 3, figsize=(12, 12), constrained_layout=True)
+        im = draw_panels(axes.ravel(), *example, jac_vmin, jac_vmax)
+        for ax, title in zip(axes.ravel(), PANEL_TITLES):
+            ax.set_title(title)
+        fig.colorbar(im, ax=axes[1, 2], shrink=0.8)
+        fig.suptitle(f"Brain MRI registration — pair {index}")
+        fig.savefig(output / f"example_{index}.png", dpi=200)
+        plt.close(fig)
 
-    plt.close(fig)
+    if len(examples) >= 4:
+        fig, axes = plt.subplots(4, 9, figsize=(24, 12), constrained_layout=True)
+        for r, (index, example) in enumerate(examples[:4]):
+            im = draw_panels(axes[r], *example, jac_vmin, jac_vmax)
+            axes[r, 0].text(-0.08, 0.5, f"Pair {index}",
+                            transform=axes[r, 0].transAxes,
+                            rotation=90, va="center", ha="right")
+        for ax, title in zip(axes[0], PANEL_TITLES):
+            ax.set_title(title, fontsize=11)
+        fig.colorbar(im, ax=axes[:, 5], shrink=0.65, label="Det(J)")
+        fig.suptitle("Brain MRI registration: four representative test pairs")
+        fig.savefig(output / "brain_registration_4x9.png", dpi=300, bbox_inches="tight")
+        plt.close(fig)
+        print("Combined figure saved:", output / "brain_registration_4x9.png")
 
 
 # -------------------------
@@ -297,6 +296,7 @@ def visualize(
 # -------------------------
 
 rows = []
+examples = []
 # PERFORMS REGISTATION ON TEST IMAGES!!!!!!!!!
 with torch.no_grad():
 
@@ -362,7 +362,7 @@ with torch.no_grad():
         ######################################################
         # Basically calculates WHAT PERCENT of our pixels were folded
         # We want this to be 0
-        # Our results actually just give 0 so there's no folding
+        # Zero means no negative determinants were detected at sampled locations
         negative_jac = 100 * np.mean(detjac < 0)
 
         # Evaluate each foreground segmentation class.
@@ -403,19 +403,13 @@ with torch.no_grad():
         )
 
         if i < 4:
+            examples.append((i, tuple(np.array(v, copy=True) for v in (
+                images[i, 1], images[i, 0], warped,
+                moving_mask, fixed_mask, warped_mask,
+                transform, displacement, detjac
+            ))))
 
-            visualize(
-                i,
-                images[i, 1],
-                images[i, 0],
-                warped,
-                moving_mask,
-                fixed_mask,
-                warped_mask,
-                transform,
-                displacement,
-                detjac
-            )
+save_visualizations(examples)
 
 
 # -------------------------

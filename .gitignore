@@ -9,12 +9,6 @@ __pycache__/
 .ipynb_checkpoints/
 
 # Datasets
-datasets/
-*.npy
-*.npz
-*.nrrd
-*.nii
-*.nii.gz
 
 # Model checkpoints
 *.pt

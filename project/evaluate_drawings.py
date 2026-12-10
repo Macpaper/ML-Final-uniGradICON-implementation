@@ -53,6 +53,13 @@ parser.add_argument(
     default="both"
 )
 
+parser.add_argument(
+    "--dataset-dir",
+    type=Path,
+    default=Path("./datasets"),
+    help="Path to the datasets directory"
+)
+
 parser.add_argument("--limit", type=int, default=None)
 
 parser.add_argument(
@@ -183,101 +190,78 @@ print("Scaling Jacobian test passed")
 # Visualization
 # -------------------------
 
-def visualize(
-    output,
-    index,
-    group,
-    moving,
-    fixed,
-    warped,
-    moving_mask,
-    fixed_mask,
-    warped_mask,
-    displacement,
-    detjac
-):
+PANEL_TITLES = [
+    "Moving image", "Fixed image", "Warped moving image",
+    "Deformation field", "Transformation map", "Jacobian determinant map",
+    "Original moving mask", "Fixed reference mask", "Deformed moving mask"
+]
 
-    fig, axes = plt.subplots(
-        2, 4, figsize=(16, 8)
-    )
 
-    axes[0, 0].imshow(
-        moving, cmap="gray", vmin=0, vmax=1
-    )
-    axes[0, 0].set_title("Moving image")
-
-    axes[0, 1].imshow(
-        fixed, cmap="gray", vmin=0, vmax=1
-    )
-    axes[0, 1].set_title("Fixed image")
-
-    axes[0, 2].imshow(
-        warped, cmap="gray", vmin=0, vmax=1
-    )
-    axes[0, 2].set_title("Warped image")
-
-    # Displacement in pixel coordinates.
+def draw_panels(axes, moving, fixed, warped, moving_mask, fixed_mask,
+                warped_mask, transform, displacement, detjac, jac_vmin, jac_vmax):
     h, w = moving.shape
+    axes[0].imshow(moving, cmap="gray", vmin=0, vmax=1)
+    axes[1].imshow(fixed, cmap="gray", vmin=0, vmax=1)
+    axes[2].imshow(warped, cmap="gray", vmin=0, vmax=1)
 
+    # ICON maps fixed-grid coordinates to moving-image sampling coordinates.
     y, x = np.mgrid[0:h:4, 0:w:4]
+    dy = displacement[0, ::4, ::4] / model.spacing[0]
+    dx = displacement[1, ::4, ::4] / model.spacing[1]
+    axes[3].imshow(fixed, cmap="gray", vmin=0, vmax=1)
+    axes[3].quiver(x, y, dx, dy, color="red", angles="xy",
+                   scale_units="xy", scale=1)
 
-    dy = displacement[0, ::4, ::4] * (h - 1)
-    dx = displacement[1, ::4, ::4] * (w - 1)
+    # Plot the transformed coordinate grid in pixel units.
+    ty = transform[0] / model.spacing[0]
+    tx = transform[1] / model.spacing[1]
+    for r in sorted(set(range(0, h, 4)) | {h - 1}):
+        axes[4].plot(tx[r, :], ty[r, :], color="black", linewidth=0.6)
+    for c in sorted(set(range(0, w, 4)) | {w - 1}):
+        axes[4].plot(tx[:, c], ty[:, c], color="black", linewidth=0.6)
+    axes[4].set_aspect("equal")
+    axes[4].invert_yaxis()
 
-    axes[0, 3].imshow(fixed, cmap="gray")
-
-    axes[0, 3].quiver(
-        x, y, dx, dy,
-        color="red",
-        angles="xy",
-        scale_units="xy",
-        scale=1
-    )
-
-    axes[0, 3].set_title("Sampling displacement")
-
-    axes[1, 0].imshow(
-        moving_mask, cmap="gray", vmin=0, vmax=1
-    )
-    axes[1, 0].set_title("Moving mask")
-
-    axes[1, 1].imshow(
-        fixed_mask, cmap="gray", vmin=0, vmax=1
-    )
-    axes[1, 1].set_title("Fixed mask")
-
-    axes[1, 2].imshow(
-        warped_mask, cmap="gray", vmin=0, vmax=1
-    )
-    axes[1, 2].set_title("Warped mask")
-
-    im = axes[1, 3].imshow(
-        detjac,
-        cmap="coolwarm",
-        vmin=0,
-        vmax=2
-    )
-
-    axes[1, 3].set_title("Jacobian determinant")
-
-    fig.colorbar(im, ax=axes[1, 3])
-
-    for ax in axes.flat:
+    # Display actual signed determinants, not a binary folding mask.
+    im = axes[5].imshow(detjac, cmap="coolwarm", vmin=jac_vmin, vmax=jac_vmax)
+    for ax, mask in zip(axes[6:9], [moving_mask, fixed_mask, warped_mask]):
+        ax.imshow(mask, cmap="gray", vmin=0, vmax=1, interpolation="nearest")
+    for ax in axes:
         ax.axis("off")
+    return im
 
-    fig.suptitle(
-        f"{group} - Pair {index}",
-        fontsize=16
-    )
 
-    plt.tight_layout()
+def save_visualizations(output, name, examples, combined):
+    if not examples:
+        return
+    radius = max(1.0, max(float(np.max(np.abs(e[-1] - 1)))
+                          for _, _, e in examples))
+    jac_vmin, jac_vmax = 1 - radius, 1 + radius
+    for index, group, example in examples:
+        fig, axes = plt.subplots(3, 3, figsize=(12, 12), constrained_layout=True)
+        im = draw_panels(axes.ravel(), *example, jac_vmin, jac_vmax)
+        for ax, title in zip(axes.ravel(), PANEL_TITLES):
+            ax.set_title(title)
+        fig.colorbar(im, ax=axes[1, 2], shrink=0.8, label="Det(J)")
+        fig.suptitle(f"{name} — {group} — Pair {index}")
+        fig.savefig(output / f"example_{index}.png", dpi=200)
+        plt.close(fig)
 
-    plt.savefig(
-        output / f"example_{index}.png",
-        dpi=150
-    )
-
-    plt.close(fig)
+    if len(combined) == 4:
+        fig, axes = plt.subplots(4, 9, figsize=(24, 12), constrained_layout=True)
+        for r, (index, group, example) in enumerate(combined):
+            im = draw_panels(axes[r], *example, jac_vmin, jac_vmax)
+            axes[r, 0].text(-0.08, 0.5, f"{group} / Pair {index}",
+                            transform=axes[r, 0].transAxes,
+                            rotation=90, va="center", ha="right", fontsize=9)
+        for ax, title in zip(axes[0], PANEL_TITLES):
+            ax.set_title(title, fontsize=11)
+        fig.colorbar(im, ax=axes[:, 5], shrink=0.65, label="Det(J)")
+        fig.suptitle(f"{name}: four representative test pairs")
+        path = output / f"{name}_registration_4x9.png"
+        fig.savefig(path, dpi=300, bbox_inches="tight")
+        plt.close(fig)
+        print("Combined figure saved:", path)
 
 
 # -------------------------
@@ -316,6 +300,8 @@ def evaluate_dataset(name, dataset):
 
     # Save one visual example from each category.
     visualized_categories = set()
+    category_examples = []
+    fallback_examples = []
 
     n = len(dataset)
 
@@ -436,25 +422,32 @@ def evaluate_dataset(name, dataset):
                     flush=True
                 )
 
-            # Generate examples from different
-            # categories rather than only one.
-            if category not in visualized_categories:
+            # Keep one example per category, plus up to four early pairs
+            # as fallback if fewer than four categories are evaluated.
+            if category not in visualized_categories or i < 4:
+                example = (i, group, tuple(np.array(a, copy=True) for a in (
+                    moving_image, fixed_image, warped, moving_mask,
+                    fixed_mask, warped_mask, transform, displacement, detjac
+                )))
+                if i < 4:
+                    fallback_examples.append(example)
+                if category not in visualized_categories:
+                    category_examples.append(example)
+                    visualized_categories.add(category)
 
-                visualize(
-                    output,
-                    i,
-                    group,
-                    moving_image,
-                    fixed_image,
-                    warped,
-                    moving_mask,
-                    fixed_mask,
-                    warped_mask,
-                    displacement,
-                    detjac
-                )
+    combined = category_examples[:4]
+    selected = {e[0] for e in combined}
+    for example in fallback_examples:
+        if len(combined) == 4:
+            break
+        if example[0] not in selected:
+            combined.append(example)
+            selected.add(example[0])
 
-                visualized_categories.add(category)
+    # Preserve individual category examples and save any fallback rows too.
+    individual = category_examples + [e for e in combined
+                                      if e[0] not in {c[0] for c in category_examples}]
+    save_visualizations(output, name, individual, combined)
 
     # -------------------------
     # Save individual results
@@ -563,7 +556,7 @@ def evaluate_dataset(name, dataset):
 # Load evaluation datasets
 # -------------------------
 
-data_dir = Path("../uniGradICON/datasets")
+data_dir = Path("./datasets")
 
 all_results = []
 
