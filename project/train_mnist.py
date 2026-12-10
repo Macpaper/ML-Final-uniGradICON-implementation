@@ -23,6 +23,12 @@ parser.add_argument("--batch-size", type=int, default=8)
 parser.add_argument("--stages", type=int, default=4)
 parser.add_argument("--lr", type=float, default=5e-5)
 parser.add_argument("--resume", type=str, default=None)
+parser.add_argument(
+    "--dataset-dir",
+    type=Path,
+    default=Path("./datasets/"),
+    help="Path to the datasets directory"
+)
 args = parser.parse_args()
 
 torch.manual_seed(42)
