@@ -34,7 +34,7 @@ device = torch.device("cuda")
 # Load training data
 # -------------------
 groups = load_groups(
-    "../uniGradICON/datasets/mnist"
+    "./datasets/mnist"
 )
 
 train_groups, val_groups, test_groups = split_groups(
