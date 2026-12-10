@@ -197,8 +197,8 @@ uniGradICON/datasets/lung
 with two images:
 ```bash
 python inference.py \
-    --moving ../uniGradICON/datasets/lung/lung1.png \
-    --fixed ../uniGradICON/datasets/lung/lung2.png \
+    --moving ./datasets/lung/lung1.png \
+    --fixed ./datasets/lung/lung2.png \
     --model brain \
     --output results/lung_inference
 ```
