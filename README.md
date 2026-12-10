@@ -63,13 +63,13 @@ from the team.
 The current scripts expect the following directory structure:
 
 ```text
-Parent Directory/
+ML-Final-uniGradICON-implementation/
 ├── uniGradICON/
 │   └── datasets/
 │       ├── brain/
 │       ├── mnist/
 │       └── google_draw/
-└── ML-Final-uniGradICON-implementation/
+└── project/
     ├── model.py
     ├── train_brain.py
     ├── train_mnist.py
@@ -84,7 +84,9 @@ Parent Directory/
     │       ├── best.pt
     │       └── latest.pt
     └── results/
+    └── datasets/ <-- there is a dataset here just in case
 ```
+
 
 ## Important Files
 
@@ -203,8 +205,8 @@ python inference.py \
 Or we can explicitly choose the checkpoint
 ```bash
 python inference.py \
-    --moving ../uniGradICON/datasets/lung/lung1.png \
-    --fixed ../uniGradICON/datasets/lung/lung2.png \
+    --moving ./datasets/lung/lung1.png \
+    --fixed ./datasets/lung/lung2.png \
     --model brain \
     --checkpoint checkpoints/brain_4stage/best.pt \
     --output results/lung_inference
@@ -213,8 +215,8 @@ Or choose a different model
 
 ```bash
 python inference.py \
-    --moving ../uniGradICON/datasets/lung/lung1.png \
-    --fixed ../uniGradICON/datasets/lung/lung2.png \
+    --moving ./datasets/lung/lung1.png \
+    --fixed ./datasets/lung/lung2.png \
     --model mnist \
     --output results/lung_mnist_inference
 ```
