@@ -215,10 +215,7 @@ Or choose a different model
 
 ```bash
 python inference.py \
-    --moving ./datasets/lung/lung1.png \
-    --fixed ./datasets/lung/lung2.png \
-    --model mnist \
-    --output results/lung_mnist_inference
+    --moving ./datasets/google_draw/circle/0.png --fixed ./datasets/google_draw/circle/3.png --model mnist --output results/infer_draw_mnist
 ```
 ## Experimental Results
 
